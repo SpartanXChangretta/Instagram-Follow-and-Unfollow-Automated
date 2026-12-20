@@ -429,7 +429,37 @@ def run_follow(cl, args):
                 save_json(STATE_FILE, state)
                 return
             except UserNotFound:
+                print(f"  @{name}: no such account, skipping")
+                continue
+            except ClientError as e:
+                errors_in_a_row += 1
+                print(f"  @{name}: error ({e}), skipping")
+                if errors_in_a_row >= 3:
+                    abort_block("3 Consecutive errors", state)
+                    return
+                time.sleep(90)
+                continue
+            errors_in_a_row = 0
+            done += 1
+            state["actions"].append(time.time())
+            state["followed"].append(uid)
+            already_followed.add(uid)
+            save_json(STATE_FILE, state)
+            print(f"[{done}/{goal}] followed @{name}")
+            if done < goal:
+                breaks.tick()
+                human_delay(args.min_delay, args.max_delay)
+    except KeyboardInterrupt:
+        print("\nInterrupted - progress saved. run the same command to resume,")
+    finally:
+        save_json(STATE_FILE, state)
+    print(f"\nDone: {done} accounts followed this run.")
+
+
+def run_stats(cl, args):
+    
                 
+
 
 
     
