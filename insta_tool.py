@@ -490,6 +490,74 @@ def run_stats(cl, args):
 #------------------------------------------------------CLI-----------------------------------------------#
 
 def add_pacing_args(p):
+    p.add_argument("--min-delay", type=int, default=DEFAULT_MIN_DELAY,
+                    help=f"min seconds between actions (default {DEFAULT_MIN_DELAY})")
+    p.add_argument("--max-delay", type=int, default=DEFAULT_MAX_DELAY,
+                   help=f"max seconds between actions (default {DEFAULT_MAX_DELAY})")
+    p.add_argument("--max-per-hour", type=int, default=DEFAULT_MAX_PER_HOUR,
+                   help=f"hourly action cap (default {DEFAULT_MAX_PER_HOUR})")
+    p.add_argument("--max-per-day", type=int, default=DEFAULT_MAX_PER_DAY,
+                   help=f"daily action cap (default {DEFAULT_MAX_PER_DAY})")
+    p.add_argument("--dry-run", action="store_true",
+                   help="show what would happen without doing it")
+    p.add_argument("--refresh", action="store_true",
+                   help="refetch the following list instead of using the cache")
+
+
+def main()
+    parser = argparse.ArgumentParser(
+        description="Bulk follow/unfollow manager for your own Instagram account.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("login", help="log in and save the session")
+    sub.add_parser("logout", help="delete the saved session")
+
+    p_stats = sub.add_parser("stats", help="show follower/following stats")
+    p_stats.add_argument("--refresh", action="store_true")
+
+    p_unf = sub.add_parser("unfollow", help="bulk unfollow")
+    group = p_unf.add_mutually_exclusive_group()
+    group.add_argument("--all", action="store_true", help="unfollow everyone")
+    group.add_argument("--non-followers", action="store_true",
+                       help="unfollow only people who don't follow back")
+    p_unf.add_argument("--count", type=int, metavar="N",
+                       help="unfollow at most N accounts")
+    add_pacing_args(p_unf)
+
+    p_fol = sub.add_parser("follow", help="bulk follow")
+    p_fol.add_argument("--file", help="text file with usernames, one per line")
+    p_fol.add_argument("--followers-of", metavar="ACCOUNT",
+                       help="follow the followers of this account")
+    p_fol.add_argument("--count", type=int, metavar="N", help="how many to follow")
+    add_pacing_args(p_fol)
+
+    args = parser.parse_args()
+
+    if args.command == "logout":
+        SESSION_FILE.unlink(missing_ok=True)
+        print("Session deleted. You will be asked to log in next time.")
+        return
+
+    cl = get_client()
+    if args.command == "login":
+        info = cl.account_info()
+        print(f"Session OK - logged in as @{info.username}.")
+    elif args.command == "stats":
+        run_stats(cl, args)
+    elif args.command == "unfollow":
+        run_unfollow(cl, args)
+    elif args.command == "follow":
+        run_follow(cl, args)
+
+
+if __name__ == "__main__":
+    main()
+
+
+#-----------------------------------END OF SCRIPT----------------------------------#
+     
+    
+    
     
     
 
