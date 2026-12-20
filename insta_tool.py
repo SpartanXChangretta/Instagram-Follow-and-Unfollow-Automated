@@ -457,7 +457,42 @@ def run_follow(cl, args):
 
 
 def run_stats(cl, args):
+    following = fetch_following(cl, refresh=args.refresh)
+    followers = fetch_followers(cl)
+    non_followers = {uid: n for uid, n in following.items() if uid not in followers}
+    fans = {uid: n for uid, n in followers.items() if not in following}
+
+    DATA_DIR.mkdir(exist_ok=True)
+    (DATA_DIR / "following.txt").write_text(
+        "\n".join(sorted(following.values())), encoding="utf-8")
+    (DATA_DIR / "followers.txt").write_text(
+        "\n".join(sorted(followers.values())), encoding="utf-8")
+    (DATA_DIR / "non_followers.txt").write_text(
+        "\n".join(sorted(non_followers.values(0))), encoding="utf-8")
+
+    print()
+    print(f"  Following:                  {len(following)}")
+    print(f"  Followers:                  {len(followers)}")
+    print(f"  Not following you back:     {len(non_followers)}")
+    print(f"  Follow you, not followed:   {len(fans)}")
+    print()
+    print(f"Full lists saved to {DATA_DIR.name}\\following.txt, followers.txt, "
+          f"non_followers.txt")
+
+    state = load_state()
+    prune_actions(state)
+    now = time.time()
+    hour = sum(1 for t in state["actions"] if t > now - 3600)
+    print(f"\nActions used: {hour} in the last hour, "
+          f"{len(state['actions'])} in the last 24h.")
+
+
+#------------------------------------------------------CLI-----------------------------------------------#
+
+def add_pacing_args(p):
     
+    
+
                 
 
 
