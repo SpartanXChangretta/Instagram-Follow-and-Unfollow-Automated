@@ -347,7 +347,94 @@ def run_unfollow(cl, args):
         print("\nInterrupted - progress saved.Run the same command to resume.")
     finally:
         save_json(STATE_FILE, state)
-    print(f"\nDone: {done} account(s) unfollowed this run.")
+    print(f"\nDone: {done} account(s) unfollowed this run.")    #continuing on the 20th of December.
+
+
+def run_follow(cl, args):
+    state = load_state()
+    following = fetch_following(cl, refresh=args.refresh)
+    already_followed = set(state["followed"])
+
+    #Build the target queue: (user_id or None, username)
+    queue = []
+    if args.file:
+        path = Path(args.file)
+        if not path.exists():
+            print(f"FILE NOT FOUND: {path}")
+            sys.exit(1)
+        for line in path.read_text(encoding="utf-8").splitlines():
+            name = line.strip().lstrip("@").lower()
+            if name and not name.startswith("#"):
+                queue.append((None, name))
+    elif args.followers_of:
+        target = args.followers_of.strip().lstrip("@")
+        print(f"Fetching Followers of @{target}...")
+        try:
+            target_id = cl.user_id_from_username(target)
+            amount = (args.count or 50) * 2 #FETCH EXTRA TO COVER SKIPS.
+            found = cl.user_followers(target_id, amount=amount)
+        except (UserNotFound, ClientError) as e:
+            print(f"COULD NOT FETCH FOLLOWERS OF @{target}: {e}")
+            sys.exit(1)
+        queue = [(str(uid), u.username) for uid, u in found.items()]
+    else:
+        print("PROVIDE TARGETS: --file usernames.txt or --followers-of account")
+        sys.exit
+
+    my_names = {n.lower() for n in following.values()}
+    queue = [(uid, name) for uid, name in queue
+             if name.lower() not in my_names
+             and (uid is None or uid not in already_followed)]
+    if args.count:
+        queue = queue[:args.count * 2] #BUFFER FOR RESOLUTION FAILURES.
+
+    if not queue:
+        print("NOTHING TO DO - ALL TARGETS ARE ALREADY FOLLOWED.")
+        return
+    goal = args.count or len(queue)
+    print(f"\nWill follow up to {goal} account(s)"
+          f"(caps: {args.max_per_hour}/hour, {args.max_per_day}/day).")
+
+    if args.dry_run:
+        print("\nDRY RUN - nothing will actually be followed:")
+        for _, name in queue[:50]:
+            print(f" would follow @{name}")
+        if len(queue) > 50:
+            print(f"  ... and {len(queue) -50} more")
+        return
+
+    breaks = BreakTimer()
+    errors_in_a_row = 0
+    done = 0 
+    try:
+        for uid, name in queue:
+            if done >= goal:
+                break
+            if not wait_for_slot(state, args.max_per_hour, args.max_per_day):
+                break
+            try:
+                if uid is None:
+                    uid = str(cl.user_id_from_username(name))
+                    if uid in already_followed:
+                        continue
+                    cl.user_follow(int(uid))
+            except (FeedbackRequired, PleaseWaitFewMinutes, RateLimitError) as e:
+                abort_block(type(e).__name__, state)
+                return
+            except LoginRequired:
+                print("\nSTOPPED: INSTAGRAM invalidated the login session.")
+                print("This usually accompanies an automation warning.")
+                print("PROGRESS IS SAVED. WAIT AT LEAST 48H.")
+                print("Use the app normally from your phone, then run the same cell(It will log in again).")
+                save_json(STATE_FILE, state)
+                return
+            except UserNotFound:
+                
+
+
+    
+                
+                                            
 
 
 
