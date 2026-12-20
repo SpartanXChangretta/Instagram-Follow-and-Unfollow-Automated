@@ -74,12 +74,16 @@ BREAK_SECONDS_MAX = 300
 
 #---------------------------------------------------- STORAGE AND STATE MANAGEMENT ----------------------------------------------------#
 
-def load_json(path, default):
-    if path.exists():
-        try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            pass
+def load_json(path, default=None):
+    if default is None:
+        default = {}
+    path = Path(path)
+    if not path.exists():
+        return default
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f) or default
+    except Exception:
         return default
 
 
@@ -104,7 +108,7 @@ def load_whitelist():
     for line in WHITELIST_FILE.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
-            names.add(line.)
+            names.add(line)
     return names
 
 
@@ -207,9 +211,9 @@ def get_client():
 
 def fetch_following(cl,refresh=False):
     """Return {user-id(str): username} for everyone you follow, cached on disk"""
-    cache = load-json(FOLLOWING-CACHE, None)
+    cache = load_json(FOLLOWING_CACHE, None)
     if cache and not refresh:
-        age = time.time() - cache.get(fetched-at", 0)
+        age = time.time() - cache.get("fetched_at", 0)
         if age < CACHE_TTL_HOURS * 3600:
            print(f"Using cached following list ({int(age // 60)} min old; "
                  f"Use --refresh to refetch).")
@@ -231,7 +235,7 @@ def fetch_followers(cl):
 
 
 def drop_from_cache(user_id):
-    cache = load-json(FOLLOWING_CACHE, None)
+    cache = load_json(FOLLOWING_CACHE, None)
     if cache and user_id in cache.get("users", {}):
          del cache["users"][user_id]
          save_json(FOLLOWING_CACHE, cache)
@@ -255,11 +259,11 @@ def run_unfollow(cl, args):
         sys.exit(1)
     state = load_state()
     whitelist = load_whitelist()
-    followng = fetch_following(cl, refresh=args.refresh)
+    following = fetch_following(cl, refresh=args.refresh)
 
     if args.non_followers:
         followers = fetch_followers(cl)
-        target = {uid: name for uid, name in following.items() if uid not in followers}
+        targets = {uid: name for uid, name in following.items() if uid not in followers}
         print(f"{len(targets)} ACCOUNTS YOU FOLLOW DO NOT FOLLOW YOU BACK.")
     else:
         targets = dict(following)
@@ -272,7 +276,7 @@ def run_unfollow(cl, args):
     queue = [(uid, name) for uid, name in targets.items()
              if uid not in already and uid not in parked
              and name.lower() not in whitelist]
-    skipped_wl = sum(1 for name in targets.values if name.lower() in whitelist)
+    skipped_wl = sum(1 for name in targets.values() if name.lower() in whitelist)
     if skipped_wl:
          print(f"skipping {skipped_wl} whitelisted account(s).")
 
@@ -287,22 +291,25 @@ def run_unfollow(cl, args):
         return
 
     est_hours = len(queue) * (args.min_delay + args.max_delay) / 2 / 3600
-    print(f"\nWill unfollow {len(queue)} account(s). ")
-          f"Rough time at safe pacing : {est_hours:.1f}h of runtime"
-          f"(caps: [args.max_per_hour}/hour, {args.max_per_day}/day).")
+    print(
+        f"\nWill unfollow {len(queue)} account(s). "
+        f"Rough time at safe pacing : {est_hours:.1f}h of runtime "
+        f"(caps: {args.max_per_hour}/hour, {args.max_per_day}/day)."
+    )
 
     if args.dry_run:
         print("\nDRY RUN - nothing will actually be unfollowed.")
         for _, name in queue[:50]:
-            print(f" would unfollow @{name}")
+            print(f"  would unfollow @{name}")
         if len(queue) > 50:
-            print(f" ...and {len(queue) - 50} more")
+            print(f"  ...and {len(queue) - 50} more")
         return
 
     breaks = BreakTimer()
     errors_in_a_row = 0
     done = 0
     try:
+
         for uid, name in queue:
             if not wait_for_slot(state, args.max_per_hour, args.max_per_day):
                 break
@@ -460,7 +467,7 @@ def run_stats(cl, args):
     following = fetch_following(cl, refresh=args.refresh)
     followers = fetch_followers(cl)
     non_followers = {uid: n for uid, n in following.items() if uid not in followers}
-    fans = {uid: n for uid, n in followers.items() if not in following}
+    fans = {uid: n for uid, n in followers.items() if uid not in following}
 
     DATA_DIR.mkdir(exist_ok=True)
     (DATA_DIR / "following.txt").write_text(
@@ -468,7 +475,7 @@ def run_stats(cl, args):
     (DATA_DIR / "followers.txt").write_text(
         "\n".join(sorted(followers.values())), encoding="utf-8")
     (DATA_DIR / "non_followers.txt").write_text(
-        "\n".join(sorted(non_followers.values(0))), encoding="utf-8")
+        "\n".join(sorted(non_followers.values())), encoding="utf-8")
 
     print()
     print(f"  Following:                  {len(following)}")
@@ -504,7 +511,7 @@ def add_pacing_args(p):
                    help="refetch the following list instead of using the cache")
 
 
-def main()
+def main():
     parser = argparse.ArgumentParser(
         description="Bulk follow/unfollow manager for your own Instagram account.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -554,7 +561,7 @@ if __name__ == "__main__":
     main()
 
 
-#-----------------------------------END OF SCRIPT----------------------------------#
+#-----------------------------------END OF SCRIPT----------------------------------#FINISHED DEBUGGING AT 2143HRS. MORE ADDITIONS TO COME.
      
     
     
